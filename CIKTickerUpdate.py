@@ -1,31 +1,35 @@
 
 from pymongo import MongoClient
-import certifi
-from pymongo.server_api import ServerApi
+from pymongo.collection import Collection
 from dotenv import load_dotenv
 from financialUtils import fetch_ticker,fetch_cik
 import os
-import json
 load_dotenv()
 uri = os.getenv('MONGODB_URI')
 
 
 
-def createCikTickerCollection(file,collection):
+def createCikTickerCollection(
+        stock_text_file: str,
+        collection: Collection
+) -> None:
+    """
+    Receives a json file with the stock data
+    does ETL in MongoDB.
+    Args:
+        stock_text_file: The json document with all the stocks.
+        collection: The collection to use in MongodB.
+    """
     import json
 
-    json_obj = json.loads(file)
-    data = json_obj['data']
-    ciks =[]
-    for d in data:
+    json_obj = json.loads(
+        stock_text_file
+    )
+    
+    ciks: list[dict[str]] = []
+    for stock in json_obj.values():
         ciks.append(
-            {
-                'cik_str':d[0],
-                'title':d[1],
-                'ticker':d[2],
-                'exchange':d[3]
-
-            }
+            stock
         )
 
     with open('/Users/jjmr86/coding/cik_adjusted.json','w') as w:
@@ -46,7 +50,9 @@ if __name__ == "__main__":
     db = client["test"]
     collection=db['tickerCIK']
     file= "/Users/jjmr86/coding/cik.json"
-    createCikTickerCollection(file,collection)
+    with open(file, encoding='utf-8') as f:
+        file_text = f.read()
+    createCikTickerCollection(file_text,collection)
 
     print(fetch_cik('rost',collection))
     file=['CIK000019617.json','CIK0000002098.json']

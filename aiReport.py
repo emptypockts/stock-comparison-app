@@ -10,6 +10,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 import json
 from outils import save_analysis_report,analyze_ticker,llm
 from datetime import datetime
+from error_handling.error_classes import ResolvingDataServicesError
 load_dotenv()
 DIRECTORY=os.getenv('DIRECTORY')
 
@@ -244,6 +245,19 @@ def compile(tickers):
     directory= os.path.join(DIRECTORY,str(year))
     tickers=[t.capitalize()for t in tickers]
     companies = fetch_name(tickers)
+
+    if not tickers:
+        raise ResolvingDataServicesError(
+            "The ticker list cannot be empty."
+        )
+    
+    if not companies:
+        raise ResolvingDataServicesError(
+            "The company names could not be found.\n"
+            f"Tickers received: {'\n'.join(tickers)}"
+        )
+    
+    needs_analysis: bool | None = None
     existing_report: str | None = None
     for ticker, _ in zip(tickers,companies):
         ticker_dir=os.path.join(directory,ticker)
@@ -311,6 +325,6 @@ def compile(tickers):
         print(f"Analysis for ticker '{ticker}' is up to date.")
         return existing_report
 if __name__ == "__main__":
-    tickers = ["hog"]
+    tickers = ["ant"]
 
     print(compile(tickers))

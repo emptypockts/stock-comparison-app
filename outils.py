@@ -28,7 +28,7 @@ load_dotenv()
 #           constants                       #
 #===========================================#
 
-FORM_TYPES = ['10-K', '10-Q', '8-K', 'DEF 14A','20-F','6-K'] 
+FORM_TYPES = ['10-K', '10-Q', '8-K', 'DEF 14A','20-F','6-K', 'S-1'] 
 DISPOSABLE_FILES=('.rtn','.quant','.all','.txt','.seven','.DS_STORE')
 ALL_BUT_SEC_FILES=('.rtn','.quant','.all','.seven','.DS_STORE')
 AI_REPORTS=('.rtn','.quant','.all','.json','.seven')

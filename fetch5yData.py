@@ -1,6 +1,6 @@
 import yfinance as yf
 import pandas as pd
-
+from warnings import warn
 def fetch_5y_data(ticker):
     stock = yf.Ticker(ticker)
     dividends = stock.dividends
@@ -12,8 +12,22 @@ def fetch_5y_data(ticker):
         Object_df.index.name = 'Date'
         Object_df[Object.name] = Object_df[Object.name].astype(float)
         try:
-            Object_df = Object_df.drop(2019)
+            Object_df = Object_df.iloc[:5,:]
+            
         except:
+            warn(
+                "There was an issue fetching the last 5 Years of data.\n"
+                f"Dates of table received: {
+                    ','.join(
+                        map(
+                            str,
+                            Object_df.
+                            index.values.
+                            tolist()
+                        )
+                    )
+                }"
+            )
             return Object_df
         return Object_df
 
