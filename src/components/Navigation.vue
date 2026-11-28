@@ -4,7 +4,8 @@
     <StockChartLogo />
     <QtrStockChartLogo />
     <GoBack />
-    <HederaLogo/>
+    <!-- <HederaLogo/> -->
+    <SubscriptionLogo/>
     <Logout/>
     
     </div>
@@ -18,6 +19,7 @@ import GoBack from "./goBack.vue";
 import StockChartLogo from "./StockChartLogo.vue";
 import QtrStockChartLogo from "./QtrStockChartLogo.vue";
 import HederaLogo from "./hederaLogo.vue";
+import SubscriptionLogo from "./subscriptionLogo.vue";
     export default{
         components:{
             Logout,
@@ -25,7 +27,8 @@ import HederaLogo from "./hederaLogo.vue";
             GoBack,
             StockChartLogo,
             QtrStockChartLogo,
-            HederaLogo
+            HederaLogo,
+            SubscriptionLogo
         },
     }
 

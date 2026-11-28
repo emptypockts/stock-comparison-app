@@ -11,6 +11,9 @@ import { useTickerStore } from '@/stores/tickerStore';
 import MainLayout from '@/views/MainLayout.vue';
 import StockChartHK from '@/views/StockChartHK.vue';
 import donateHedera from '@/views/donateHedera.vue';
+import BillingSuccess from '@/views/BillingSuccess.vue';
+import BillingCancel from '@/views/BillingCancel.vue';
+import BillingManage from '@/views/BillingManage.vue';
 
 const router = createRouter({
   history:createWebHistory(),
@@ -67,6 +70,21 @@ const router = createRouter({
     component: RegisterUser,
   },
   {
+    path: '/billing/success',
+    name: 'BillingSuccess',
+    component: BillingSuccess,
+  },
+  {
+    path: '/billing/cancel',
+    name: 'BillingCancel',
+    component: BillingCancel,
+  },
+  {
+    path: '/billing',
+    name: 'BillingManage',
+    component: BillingManage,
+  },
+  {
   path: '/:catchAll(.*)',
   name: 'NotFound',
   component: () => import('@/components/NotFound.vue')
@@ -77,7 +95,7 @@ const router = createRouter({
 router.beforeEach(async (to, from) => {
   const tickerStore=useTickerStore()
   const isAuthenticated = await verifyCfToken();
-  if (to.name !== 'Auth' && to.name !== 'RegisterUser'&&!isAuthenticated){ 
+  if (to.name !== 'Auth' && to.name !== 'RegisterUser' && to.name !== 'BillingSuccess' && to.name !== 'BillingCancel' && !isAuthenticated) {
     if (import.meta.env.VITE_DEV_FLAG==='1'){
     return {path:'login'}
     }

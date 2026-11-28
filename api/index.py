@@ -1,4 +1,4 @@
-from flask import Flask, jsonify,request
+from flask import Flask, jsonify, request, send_file
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 import jwt.algorithms
@@ -643,6 +643,18 @@ def test_my_task():
     return jsonify({
         "message":"test"
     }),200
+
+# ---------------------------------------------------------------------------
+# SPA fallback — serve dist/index.html for frontend routes so Vue Router
+# handles them client-side. This covers /billing/success, /billing/cancel,
+# and any other frontend path that isn't a /api/* route.
+# ---------------------------------------------------------------------------
+@app.route('/billing/success')
+@app.route('/billing/cancel')
+@app.route('/billing')
+def spa_billing():
+    return send_file(os.path.join(os.path.dirname(__file__), '..', 'dist', 'index.html'))
+
 if __name__ == '__main__':
     debug_mode= os.getenv("FLASK_DEBUG","0")=="1"
     app.run(host="0.0.0.0",port=5000,debug=debug_mode)
