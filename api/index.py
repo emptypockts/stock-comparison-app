@@ -79,6 +79,9 @@ if ENV=='':
 Session(app)
 DOWNLOAD_DIR = os.getenv('DIRECTORY')
 
+from stripe_payments import stripe_bp
+app.register_blueprint(stripe_bp)
+
 #fetch company names, price and earnings day
 @app.route('/api/economy_index', methods=['GET'])
 @require_cf_token
