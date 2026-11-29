@@ -27,7 +27,12 @@ def quant(year,tickers:list[str])->list:
     returns: a list object ready for parsing into a pdf report
     """
     logger.info("Start Quant log")
-    REPORTS_WITH_ITEMS = ['10-K','8-K','10-Q']
+    REPORTS_WITH_ITEMS = [
+                            '10-K',
+                            '8-K',
+                            '10-Q',
+                            'S-1'
+                         ]
     REPORTS_WITH_SECTIONS = ['DEF 14A']
     directory = os.path.join(DIRECTORY_PATH,year)
     tickers = [t.capitalize()for t in tickers]
