@@ -18,7 +18,7 @@ export async function pollTaskStatus({
         attempts+=1
         try{
             console.log("task: ",task_id)
-            const aiResponse = await axios.get(`${import.meta.env.VITE_APP_API_URL}/api/v1/${task_id.toString()}`)
+            const aiResponse = await axios.get(`${import.meta.env.VITE_APP_API_URL}/api/v1/query_task/${task_id.toString()}`)
 
             const data = aiResponse.data
             const status = data[0].status

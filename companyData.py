@@ -1,8 +1,11 @@
 import logging
 import yfinance as yf
 
-logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+)
 logger = logging.getLogger()
+
 
 def alpha_get_market_cap(symbol: str) -> int:
     """
@@ -141,7 +144,7 @@ def compile_stockData(tickers):
         return {}
 
     stockInfo = {}
-    
+
     for ticker in tickers:
         try:
             gStockData = None
@@ -151,14 +154,18 @@ def compile_stockData(tickers):
             try:
                 gStockData = get_StockInfo(ticker)
             except Exception as e:
-                logger.error(f"Error fetching general stock data for {ticker}: {e}")
-            
+                logger.error(
+                    f"Error fetching general stock data for {ticker}: {e}"
+                )
+
             # Safely attempt to fetch quarterly earnings
             try:
                 qtrStockData = get_qtr_earnings(ticker)
             except Exception as e:
-                logger.error(f"Error fetching quarterly earnings for {ticker}: {e}")
-            
+                logger.error(
+                    f"Error fetching quarterly earnings for {ticker}: {e}"
+                )
+
             # Skip ticker if data is incomplete
             if not gStockData or not qtrStockData:
                 logger.warning(f"Skipping {ticker} due to incomplete data.")
@@ -170,24 +177,26 @@ def compile_stockData(tickers):
             }
 
             try:
-                stockInfo[ticker]['last_filing_date'] = (
-                    qtrStockData[0]['filing_date'] if qtrStockData and 'filing_date' in qtrStockData[0] else None
+                stockInfo[ticker]["last_filing_date"] = (
+                    qtrStockData[0]["filing_date"]
+                    if qtrStockData and "filing_date" in qtrStockData[0]
+                    else None
                 )
             except Exception as e:
-                logger.error(f"Error processing last filing date for {ticker}: {e}")
-                stockInfo[ticker]['last_filing_date'] = None
-        
+                logger.error(
+                    f"Error processing last filing date for {ticker}: {e}"
+                )
+                stockInfo[ticker]["last_filing_date"] = None
+
         except Exception as e:
             logger.error(f"Unexpected error processing {ticker}: {e}")
-    
+
     return stockInfo
-
-
 
 
 # Example function call
 if __name__ == "__main__":
-    tickers= ['ko']
+    tickers = ["ko"]
     stockInfo = compile_stockData(tickers)
-    
+
     print(stockInfo)

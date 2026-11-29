@@ -1,21 +1,22 @@
-from pymongo import MongoClient,DESCENDING
+from pymongo import MongoClient, DESCENDING
 import certifi
 from dotenv import load_dotenv
 import os
 import pandas as pd
-from datetime import datetime,timedelta
+from datetime import datetime, timedelta
 from eacsa_logger import setup_logging, get_logger
 import yfinance as yf
 from typing import Any
 from pymongo.server_api import ServerApi
+
 setup_logging()
 logger = get_logger(__name__)
 load_dotenv()
-uri = os.getenv('MONGODB_URI')
+uri = os.getenv("MONGODB_URI")
 # client = MongoClient(uri, server_api=ServerApi('1'),tls=True,tlsCaFile=certifi.where())
 client = MongoClient(uri)
 
-API = os.getenv('ALPHA_VANTAGE_API_KEY')
+API = os.getenv("ALPHA_VANTAGE_API_KEY")
 db = client["test"]
 
 
@@ -48,147 +49,151 @@ def fetch_historic_stock_price(ticker: str) -> dict[str, Any]:
         logger.error(f"Error fetching historic stock price for {ticker}: {e}")
         return {}
 
-def db_4qtr_data_fetch(db,ticker,collection='QtrStockData'):
-    collection_QtrStockData=db[collection]
+
+def db_4qtr_data_fetch(db, ticker, collection="QtrStockData"):
+    collection_QtrStockData = db[collection]
 
     Object = collection_QtrStockData.aggregate(
         [
-    {
-        '$match': {
-            'ticker': ticker.upper(), 
-            'frame': {
-                '$ne': None, 
+            {
+                "$match": {
+                    "ticker": ticker.upper(),
+                    "frame": {
+                        "$ne": None,
+                    },
+                    "fp": {"$regex": "^Q"},
+                }
             },
-            'fp':{
-                '$regex':'^Q'
-            }
-        }
-    }, {
-        '$sort': {
-            'date': 1
-        }
-    }
-    ]
+            {"$sort": {"date": 1}},
+        ]
     )
     return Object
 
-def db_4qtr_dei_data_fetch(db,ticker,collection='QtrDeiStockData'):
-    collection_QtrStockData=db[collection]
+
+def db_4qtr_dei_data_fetch(db, ticker, collection="QtrDeiStockData"):
+    collection_QtrStockData = db[collection]
 
     Object = collection_QtrStockData.aggregate(
         [
-    {
-        '$match': {
-            'ticker': ticker.upper(), 
-            'frame': {
-                '$ne': None, 
-            }
-        }
-    }, {
-        '$sort': {
-            'date': 1
-        }
-    }
-    ]
+            {
+                "$match": {
+                    "ticker": ticker.upper(),
+                    "frame": {
+                        "$ne": None,
+                    },
+                }
+            },
+            {"$sort": {"date": 1}},
+        ]
     )
     return Object
 
 
-def fetch_4qtr_data(ticker)->dict:
-    gaapObj = db_4qtr_data_fetch(db,ticker)
-    deiObj=db_4qtr_dei_data_fetch(db,ticker)
-    net_income=[]
-    OtherLiabilitiesCurrent=[]
-    OtherLiabilitiesNoncurrent=[]
-    LiabilitiesCurrent=[]
-    LiabilitiesNoncurrent=[]
-    metrics=[]
+def fetch_4qtr_data(ticker) -> dict:
+    gaapObj = db_4qtr_data_fetch(db, ticker)
+    deiObj = db_4qtr_dei_data_fetch(db, ticker)
+    net_income = []
+    OtherLiabilitiesCurrent = []
+    OtherLiabilitiesNoncurrent = []
+    LiabilitiesCurrent = []
+    LiabilitiesNoncurrent = []
+    metrics = []
     for obj in gaapObj:
-        obj['_id']=str(obj['_id'])
+        obj["_id"] = str(obj["_id"])
         metrics.append(obj)
-    metricObj={}
+    metricObj = {}
     for metric in metrics:
-        metricName = metric['metric']
-        date_value = {metric['date']:metric['value']}
+        metricName = metric["metric"]
+        date_value = {metric["date"]: metric["value"]}
         if metricName not in metricObj:
-            metricObj[metricName]={}
+            metricObj[metricName] = {}
         metricObj[metricName].update(date_value)
-    deiMetrics=[]
+    deiMetrics = []
     for obj in deiObj:
-        obj['_id']=str(obj['_id'])
+        obj["_id"] = str(obj["_id"])
         deiMetrics.append(obj)
 
     for deiMetric in deiMetrics:
-        metricName = deiMetric['metric']
-        date_value = {deiMetric['date']:deiMetric['value']}
+        metricName = deiMetric["metric"]
+        date_value = {deiMetric["date"]: deiMetric["value"]}
         if metricName not in metricObj:
-            metricObj[metricName]={}
+            metricObj[metricName] = {}
         metricObj[metricName].update(date_value)
 
+    net_income = metricObj.get("NetIncomeLoss", {})
+    Assets = metricObj.get("Assets", {})
+    return_on_assets = {"return_on_assets": {}}
 
-    net_income = metricObj.get('NetIncomeLoss',{})
-    Assets = metricObj.get('Assets',{})
-    return_on_assets={'return_on_assets':{}}
-
-    return_on_assets['return_on_assets'].update({
-        key:f"{round((item/Assets.get(key,0))*100,1)}%" for key,item in net_income.items() if (assets:=Assets.get(key))
-    })
+    return_on_assets["return_on_assets"].update(
+        {
+            key: f"{round((item/Assets.get(key,0))*100,1)}%"
+            for key, item in net_income.items()
+            if (assets := Assets.get(key))
+        }
+    )
 
     total_revenue = {
-        'total_revenue':
-        metricObj.get('Revenues',metricObj.get('RevenueFromContractWithCustomerExcludingAssessedTax',0))
+        "total_revenue": metricObj.get(
+            "Revenues",
+            metricObj.get(
+                "RevenueFromContractWithCustomerExcludingAssessedTax", 0
+            ),
+        )
     }
-    
-#fcf =NetCashProvidedByUsedInOperatingActivities- PaymentsToAcquirePropertyPlantAndEquipment
-    NetCashProvidedByUsedInOperatingActivities = metricObj.get('NetCashProvidedByUsedInOperatingActivities',{})
-    PaymentsToAcquirePropertyPlantAndEquipment = metricObj.get('PaymentsToAcquirePropertyPlantAndEquipment',{})
-    fcf={'fcf':{}}
 
-    fcf['fcf'].update({
-        key:(item-PaymentsToAcquirePropertyPlantAndEquipment.get(key,0)) for key,item in NetCashProvidedByUsedInOperatingActivities.items()
-    })
+    # fcf =NetCashProvidedByUsedInOperatingActivities- PaymentsToAcquirePropertyPlantAndEquipment
+    NetCashProvidedByUsedInOperatingActivities = metricObj.get(
+        "NetCashProvidedByUsedInOperatingActivities", {}
+    )
+    PaymentsToAcquirePropertyPlantAndEquipment = metricObj.get(
+        "PaymentsToAcquirePropertyPlantAndEquipment", {}
+    )
+    fcf = {"fcf": {}}
 
-    OtherLiabilitiesNoncurrent = metricObj.get('OtherLiabilitiesNoncurrent',{})
-    OtherLiabilitiesCurrent = metricObj.get('OtherLiabilitiesCurrent',{})
-    LiabilitiesCurrent = metricObj.get('LiabilitiesCurrent',{})
-    LiabilitiesNoncurrent = metricObj.get('LiabilitiesNoncurrent',{})
-    total_debt={'total_debt':{}}
-    total_debt['total_debt'].update({
-        key:
-        (
-            item+OtherLiabilitiesNoncurrent.get(key,0)+OtherLiabilitiesCurrent.get(key,0)+LiabilitiesNoncurrent.get(key,0)) 
-            for key,item in LiabilitiesCurrent.items()
-    })
+    fcf["fcf"].update(
+        {
+            key: (
+                item - PaymentsToAcquirePropertyPlantAndEquipment.get(key, 0)
+            )
+            for key, item in NetCashProvidedByUsedInOperatingActivities.items()
+        }
+    )
+
+    OtherLiabilitiesNoncurrent = metricObj.get(
+        "OtherLiabilitiesNoncurrent", {}
+    )
+    OtherLiabilitiesCurrent = metricObj.get("OtherLiabilitiesCurrent", {})
+    LiabilitiesCurrent = metricObj.get("LiabilitiesCurrent", {})
+    LiabilitiesNoncurrent = metricObj.get("LiabilitiesNoncurrent", {})
+    total_debt = {"total_debt": {}}
+    total_debt["total_debt"].update(
+        {
+            key: (
+                item
+                + OtherLiabilitiesNoncurrent.get(key, 0)
+                + OtherLiabilitiesCurrent.get(key, 0)
+                + LiabilitiesNoncurrent.get(key, 0)
+            )
+            for key, item in LiabilitiesCurrent.items()
+        }
+    )
     metricObj.update(return_on_assets)
     metricObj.update(total_revenue)
     metricObj.update(fcf)
     metricObj.update(total_debt)
-    
-
 
     return metricObj
 
+
 # Example function call
 if __name__ == "__main__":
-    
-    tickers = ['KO']  # Replace with your desired ticker
+
+    tickers = ["KO"]  # Replace with your desired ticker
     all_data = []
-    
 
     # all_data = [fetch_5y_data(ticker)for ticker in tickers]
-    all_data={
-        ticker:{
-        'financial_data':fetch_4qtr_data(ticker)    
-        }for ticker in tickers
+    all_data = {
+        ticker: {"financial_data": fetch_4qtr_data(ticker)}
+        for ticker in tickers
     }
     print(all_data)
-        
-    
-    
-    
-
-
-
-    
-
-    

@@ -3,13 +3,10 @@ from pymongo.server_api import ServerApi
 from pymongo import MongoClient
 from dotenv import load_dotenv
 import os
-from datetime import datetime,timezone
+from datetime import datetime, timezone
 from celery.exceptions import Ignore
 from PDFReport import PDFReport
-from s3_bucket_ops import (
-    s3_upload,
-    s3_presigned_url
-)
+from s3_bucket_ops import s3_upload, s3_presigned_url
 from flask_socketio import SocketIO
 from financialUtils import Status
 from aiReport import compile
@@ -17,13 +14,14 @@ from quant import quant
 from sevenPowers import seven_powers
 from emailFunctions import email_send
 from typing import Any
+
 load_dotenv()
-uri = os.getenv('MONGODB_URI')
-sio = SocketIO(message_queue=os.getenv('REDIS_SERVER'))
+uri = os.getenv("MONGODB_URI")
+sio = SocketIO(message_queue=os.getenv("REDIS_SERVER"))
 celery = Celery(
-    'ai_reports',
-    broker=os.getenv('REDIS_SERVER'),
-    backend=os.getenv('REDIS_SERVER')
+    "ai_reports",
+    broker=os.getenv("REDIS_SERVER"),
+    backend=os.getenv("REDIS_SERVER"),
 )
 SUBJECT = "EACSA Financial Report for ticker {tickers} ready"
 E_BODY = """
@@ -36,10 +34,9 @@ link to pdf:
 Thank you.
 """
 
+
 def fetch_s3_url(
-        bucket_name:str,
-        file_name:str,
-        client_method='get_object'
+    bucket_name: str, file_name: str, client_method="get_object"
 ) -> str:
     """
     Fetch a report in the S3 bucket and returns the url.
@@ -54,21 +51,24 @@ def fetch_s3_url(
     if not bucket_name or not file_name:
         print(f"error, missing bucket_name or file_name")
         return ""
-    
-    params={"Bucket":bucket_name,"Key":f"{file_name}.pdf"}
-    signed_url=s3_presigned_url(client_method=client_method,method_params=params,expiration_time=300)
+
+    params = {"Bucket": bucket_name, "Key": f"{file_name}.pdf"}
+    signed_url = s3_presigned_url(
+        client_method=client_method, method_params=params, expiration_time=300
+    )
     return signed_url
 
+
 def ai_task_queries_collections_update(
-    user_id:str,
-    task_id:str,
-    tickers:list,
-    report_type:str,
-    collection:str,
-    db_name:str,
-    status:Status,
-    error=None
-    ) -> None:
+    user_id: str,
+    task_id: str,
+    tickers: list,
+    report_type: str,
+    collection: str,
+    db_name: str,
+    status: Status,
+    error=None,
+) -> None:
     """
     Update the ai task query collection with
     the latest status
@@ -83,45 +83,42 @@ def ai_task_queries_collections_update(
         error: Any error message.
     """
     client = MongoClient(uri)
-    print(
-        f"Status of the task: {status}."
-    )
-    
-    db = client[db_name]
-    ai_task_queries_collections=db[collection]
-    ai_task_queries_collections.update_one(
-        {"task_id":task_id},
-        {
-            "$setOnInsert":{
-                "user_id":user_id,
-                "task_id":task_id,
-                "report_type":report_type,
-                "tickers":tickers,
-                "timestamp":datetime.now(timezone.utc),
-            },
-            "$set":{
-                "status":status.value
-            }
-            
+    print(f"Status of the task: {status}.")
 
+    db = client[db_name]
+    ai_task_queries_collections = db[collection]
+    ai_task_queries_collections.update_one(
+        {"task_id": task_id},
+        {
+            "$setOnInsert": {
+                "user_id": user_id,
+                "task_id": task_id,
+                "report_type": report_type,
+                "tickers": tickers,
+                "timestamp": datetime.now(timezone.utc),
+            },
+            "$set": {"status": status.value},
         },
-        upsert=True            
+        upsert=True,
     )
     if error:
-        print(f"task_id: {task_id} stored in the db as: {status.value} with error as: {error}")
+        print(
+            f"task_id: {task_id} stored in the db as: {status.value} with error as: {error}"
+        )
         return None
     else:
         print(f"task_id: {task_id} stored in the db as: {status.value}")
         return None
-    
+
+
 def ai_report_collections_update(
-    user_id:str,
-    task_id:str,
-    tickers:list,
-    report_type:str,
-    collection:str,
-    db_name:str,
-    result:list,
+    user_id: str,
+    task_id: str,
+    tickers: list,
+    report_type: str,
+    collection: str,
+    db_name: str,
+    result: list,
 ) -> None:
     """
     Updates the reports collection with the
@@ -139,45 +136,36 @@ def ai_report_collections_update(
     """
     client = MongoClient(uri)
     print(
-        f"Updating report with task id: "
-        f"{task_id} with ticker: {tickers}"
+        f"Updating report with task id: " f"{task_id} with ticker: {tickers}"
     )
     db = client[db_name]
     ai_report_collections = db[collection]
     ai_report_collections.update_one(
-            {"task_id":task_id},
+        {"task_id": task_id},
         {
-            "$set":{
-                "assistant":result,
-                "report_type":report_type,
-                "tickers":tickers,
-                "timestamp": datetime.now(timezone.utc)
+            "$set": {
+                "assistant": result,
+                "report_type": report_type,
+                "tickers": tickers,
+                "timestamp": datetime.now(timezone.utc),
             },
-            "$setOnInsert":{
-                "user_id":user_id,
-                "task_id":task_id
-            }
+            "$setOnInsert": {"user_id": user_id, "task_id": task_id},
         },
-        upsert=True
-
+        upsert=True,
     )
     return None
 
 
 # ==========================
-#  Overall Financial 
+#  Overall Financial
 #  AI Analysis
 # ==========================
-@celery.task(
-        bind=True,
-        max_retries=1,
-        default_retry_delay=5
-)
+@celery.task(bind=True, max_retries=1, default_retry_delay=5)
 def generate_ai_report(
     self: Task,
     tickers: list,
-    user_id:str,
-    report_type:str,
+    user_id: str,
+    report_type: str,
 ) -> None:
     """
     Execute the asynchronous AI financial report generation pipeline.
@@ -202,10 +190,10 @@ def generate_ai_report(
     Returns:
         None: The report is persisted in MongoDB and its PDF is uploaded
             to S3. No report payload is returned to the caller.
-        """
-    
+    """
+
     print("Calling for Overall AI Financial Report")
-    task_id=self.request.id
+    task_id = self.request.id
     try:
 
         if not user_id:
@@ -215,14 +203,14 @@ def generate_ai_report(
                 f"Report Type: {report_type}.\n"
                 f"Tickers: {' '.join(tickers)}."
             )
-        
+
         ai_task_queries_collections_update(
             user_id=user_id,
             task_id=task_id,
             tickers=tickers,
             report_type=report_type,
-            collection='aiTaskQueries',
-            db_name='test',
+            collection="aiTaskQueries",
+            db_name="test",
             status=Status.ongoing,
         )
         result = compile(tickers)
@@ -232,32 +220,42 @@ def generate_ai_report(
                 f"ID of the task: {task_id}\n"
                 f"Tickers: {' '.join(tickers)}"
             )
-        
-        ai_report_collections_update(user_id,task_id,tickers,report_type,'aiTasks','test',result)
+
+        ai_report_collections_update(
+            user_id, task_id, tickers, report_type, "aiTasks", "test", result
+        )
         pdf_report = PDFReport(task_id)
         pdf_report.generate()
-        s3_upload(bucket_name=report_type,file_name=f"{task_id}")
-        signed_url = fetch_s3_url(bucket_name=report_type,file_name=task_id)
-        
-        response =email_send(
+        s3_upload(bucket_name=report_type, file_name=f"{task_id}")
+        signed_url = fetch_s3_url(bucket_name=report_type, file_name=task_id)
+
+        response = email_send(
             e_to=user_id,
             e_subject=SUBJECT.format(tickers=tickers),
-            e_body=E_BODY.format(report_type=report_type,tickers=tickers,signed_url=signed_url),
-            e_content_type="text"
+            e_body=E_BODY.format(
+                report_type=report_type, tickers=tickers, signed_url=signed_url
+            ),
+            e_content_type="text",
         )
         print(f"email send status: {response}")
-    
-        print('notifying server of completion')
-        ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.completed)
-    
+
+        print("notifying server of completion")
+        ai_task_queries_collections_update(
+            user_id,
+            task_id,
+            tickers,
+            report_type,
+            "aiTaskQueries",
+            "test",
+            Status.completed,
+        )
+
     except Exception as e:
         print("Failure of task execution")
         print(str(e))
 
         if self.request.retries < self.max_retries:
-            print(
-                f"Attempt: {self.request.retries} of: {self.max_retries}"
-            )
+            print(f"Attempt: {self.request.retries} of: {self.max_retries}")
             raise self.retry(exc=e)
         else:
             print(
@@ -267,19 +265,29 @@ def generate_ai_report(
                 f"Report type: {report_type}.\n"
                 f"Tickers: {' '.join(tickers)}."
             )
-            ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.failed,str(e))
+            ai_task_queries_collections_update(
+                user_id,
+                task_id,
+                tickers,
+                report_type,
+                "aiTaskQueries",
+                "test",
+                Status.failed,
+                str(e),
+            )
             raise
+
 
 # ==========================
 #  Seven Powers AI Analysis
 # ==========================
 @celery.task(bind=True)
-def generate_ai_7powers(self,tickers,user_id,report_type):
-    
+def generate_ai_7powers(self, tickers, user_id, report_type):
+
     print("Calling for 7Powers Report")
-    
-    task_id=self.request.id
-    
+
+    task_id = self.request.id
+
     try:
         if not user_id:
             raise RuntimeError(
@@ -289,8 +297,16 @@ def generate_ai_7powers(self,tickers,user_id,report_type):
                 f"Tickers: {' '.join(tickers)}."
             )
 
-        ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.ongoing)
-        result= seven_powers(tickers)
+        ai_task_queries_collections_update(
+            user_id,
+            task_id,
+            tickers,
+            report_type,
+            "aiTaskQueries",
+            "test",
+            Status.ongoing,
+        )
+        result = seven_powers(tickers)
 
         if not result:
             raise RuntimeError(
@@ -298,42 +314,61 @@ def generate_ai_7powers(self,tickers,user_id,report_type):
                 f"ID of the task: {task_id}\n"
                 f"Tickers: {' '.join(tickers)}"
             )
-        
-        ai_report_collections_update(user_id,task_id,tickers,report_type,'aiTasks','test',result)
+
+        ai_report_collections_update(
+            user_id, task_id, tickers, report_type, "aiTasks", "test", result
+        )
         pdf_report = PDFReport(task_id)
         pdf_report.generate()
-        s3_upload(bucket_name=report_type,file_name=f"{task_id}")
-        signed_url = fetch_s3_url(bucket_name=report_type,file_name=task_id)
+        s3_upload(bucket_name=report_type, file_name=f"{task_id}")
+        signed_url = fetch_s3_url(bucket_name=report_type, file_name=task_id)
         from emailFunctions import email_send
-        response =email_send(
+
+        response = email_send(
             e_to=user_id,
             e_subject=SUBJECT.format(tickers=tickers),
-            e_body=E_BODY.format(report_type=report_type,tickers=tickers,signed_url=signed_url),
-            e_content_type="text"
+            e_body=E_BODY.format(
+                report_type=report_type, tickers=tickers, signed_url=signed_url
+            ),
+            e_content_type="text",
         )
         print(f"email send status: {response}")
         print("notifying server of completion")
-        ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.completed)
+        ai_task_queries_collections_update(
+            user_id,
+            task_id,
+            tickers,
+            report_type,
+            "aiTaskQueries",
+            "test",
+            Status.completed,
+        )
         return result
 
     except Exception as e:
-        ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.failed,str(e))
-        raise self.retry(exc=e,countdown=5,max_retries=1)
-    
-    
+        ai_task_queries_collections_update(
+            user_id,
+            task_id,
+            tickers,
+            report_type,
+            "aiTaskQueries",
+            "test",
+            Status.failed,
+            str(e),
+        )
+        raise self.retry(exc=e, countdown=5, max_retries=1)
 
 
 # ==========================
 #  Red Flag AI Analysis
-# ==========================       
+# ==========================
 @celery.task(bind=True)
-def generate_ai_quant(self,tickers,user_id,report_type):
+def generate_ai_quant(self, tickers, user_id, report_type):
 
     print("Calling for Red Flags Report")
 
-    task_id=self.request.id
+    task_id = self.request.id
 
-   
     try:
         if not user_id:
             raise RuntimeError(
@@ -343,110 +378,210 @@ def generate_ai_quant(self,tickers,user_id,report_type):
                 f"Tickers: {' '.join(tickers)}."
             )
 
-        ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.ongoing)
-        current_year=(datetime.now().year)
-        
-        result=quant(str(current_year),tickers)
-        if result:
-            ai_report_collections_update(user_id,task_id,tickers,report_type,'aiTasks','test',result)
-            pdf_report = PDFReport(task_id)
-            pdf_report.generate()
-            s3_upload(bucket_name=report_type,file_name=f"{task_id}")
-            signed_url = fetch_s3_url(bucket_name=report_type,file_name=task_id)
-            from emailFunctions import email_send
-            response =email_send(
-                e_to=user_id,
-                e_subject=SUBJECT.format(tickers=tickers),
-                e_body=E_BODY.format(report_type=report_type,tickers=tickers,signed_url=signed_url),
-                e_content_type="text"
-            )
-            print(f"email send status: {response}")
-            print("notifying server of completion")
-            ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.completed)
-            return result
-        else:
-            error_str = "The report generated is empty."
-            ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.failed,error_str)
-            raise ValueError(
-              f"{error_str}\n" 
-              f"ID of task{task_id}\n" 
-              f"Report type:{report_type}\n"
-              f"Tickers: {' '.join(tickers)}"
-            )
+        ai_task_queries_collections_update(
+            user_id,
+            task_id,
+            tickers,
+            report_type,
+            "aiTaskQueries",
+            "test",
+            Status.ongoing,
+        )
+        current_year = datetime.now().year
 
-    except Exception as e:         
-        ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.failed,str(e))
-        raise self.retry(exc=e,countdown=5,max_retries=1)
-    
-# ==========================
-#  Polarity and Sentiment 
-#  AI Rittenhouse Analysis
-# ==========================
-@celery.task(bind=True)
-def generate_ai_quant_rittenhouse(self,tickers,user_id,report_type):
-    print("Rittenhouse AI Financial Report")
-    if not user_id:
-        raise Ignore()
-    task_id=self.request.id
-    from rittenhouse import quant_rittenhouse
-    ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.ongoing)
-    try:
-        current_year=(datetime.now().year)
-        
-        result=quant_rittenhouse(str(current_year),tickers)
+        result = quant(str(current_year), tickers)
         if result:
-            ai_report_collections_update(user_id,task_id,tickers,report_type,'aiTasks','test',result)
+            ai_report_collections_update(
+                user_id,
+                task_id,
+                tickers,
+                report_type,
+                "aiTasks",
+                "test",
+                result,
+            )
             pdf_report = PDFReport(task_id)
             pdf_report.generate()
-            s3_upload(bucket_name=report_type,file_name=f"{task_id}")
-            
-            signed_url = fetch_s3_url(bucket_name=report_type,file_name=task_id)
+            s3_upload(bucket_name=report_type, file_name=f"{task_id}")
+            signed_url = fetch_s3_url(
+                bucket_name=report_type, file_name=task_id
+            )
             from emailFunctions import email_send
-            response =email_send(
+
+            response = email_send(
                 e_to=user_id,
                 e_subject=SUBJECT.format(tickers=tickers),
-                e_body=E_BODY.format(report_type=report_type,tickers=tickers,signed_url=signed_url),
-                e_content_type="text"
+                e_body=E_BODY.format(
+                    report_type=report_type,
+                    tickers=tickers,
+                    signed_url=signed_url,
+                ),
+                e_content_type="text",
             )
             print(f"email send status: {response}")
             print("notifying server of completion")
-            ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.completed)
+            ai_task_queries_collections_update(
+                user_id,
+                task_id,
+                tickers,
+                report_type,
+                "aiTaskQueries",
+                "test",
+                Status.completed,
+            )
             return result
         else:
             error_str = "The report generated is empty."
-            ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.failed,error_str)
+            ai_task_queries_collections_update(
+                user_id,
+                task_id,
+                tickers,
+                report_type,
+                "aiTaskQueries",
+                "test",
+                Status.failed,
+                error_str,
+            )
             raise ValueError(
-              f"{error_str}\n" 
-              f"ID of task{task_id}\n" 
-              f"Report type:{report_type}\n"
-              f"Tickers: {' '.join(tickers)}"
+                f"{error_str}\n"
+                f"ID of task{task_id}\n"
+                f"Report type:{report_type}\n"
+                f"Tickers: {' '.join(tickers)}"
             )
 
     except Exception as e:
-        ai_task_queries_collections_update(user_id,task_id,tickers,report_type,'aiTaskQueries','test',Status.failed,str(e))
-        raise self.retry(exc=e,countdown=5,max_retries=1)
+        ai_task_queries_collections_update(
+            user_id,
+            task_id,
+            tickers,
+            report_type,
+            "aiTaskQueries",
+            "test",
+            Status.failed,
+            str(e),
+        )
+        raise self.retry(exc=e, countdown=5, max_retries=1)
+
+
+# ==========================
+#  Polarity and Sentiment
+#  AI Rittenhouse Analysis
+# ==========================
+@celery.task(bind=True)
+def generate_ai_quant_rittenhouse(self, tickers, user_id, report_type):
+    print("Rittenhouse AI Financial Report")
+    if not user_id:
+        raise Ignore()
+    task_id = self.request.id
+    from rittenhouse import quant_rittenhouse
+
+    ai_task_queries_collections_update(
+        user_id,
+        task_id,
+        tickers,
+        report_type,
+        "aiTaskQueries",
+        "test",
+        Status.ongoing,
+    )
+    try:
+        current_year = datetime.now().year
+
+        result = quant_rittenhouse(str(current_year), tickers)
+        if result:
+            ai_report_collections_update(
+                user_id,
+                task_id,
+                tickers,
+                report_type,
+                "aiTasks",
+                "test",
+                result,
+            )
+            pdf_report = PDFReport(task_id)
+            pdf_report.generate()
+            s3_upload(bucket_name=report_type, file_name=f"{task_id}")
+
+            signed_url = fetch_s3_url(
+                bucket_name=report_type, file_name=task_id
+            )
+            from emailFunctions import email_send
+
+            response = email_send(
+                e_to=user_id,
+                e_subject=SUBJECT.format(tickers=tickers),
+                e_body=E_BODY.format(
+                    report_type=report_type,
+                    tickers=tickers,
+                    signed_url=signed_url,
+                ),
+                e_content_type="text",
+            )
+            print(f"email send status: {response}")
+            print("notifying server of completion")
+            ai_task_queries_collections_update(
+                user_id,
+                task_id,
+                tickers,
+                report_type,
+                "aiTaskQueries",
+                "test",
+                Status.completed,
+            )
+            return result
+        else:
+            error_str = "The report generated is empty."
+            ai_task_queries_collections_update(
+                user_id,
+                task_id,
+                tickers,
+                report_type,
+                "aiTaskQueries",
+                "test",
+                Status.failed,
+                error_str,
+            )
+            raise ValueError(
+                f"{error_str}\n"
+                f"ID of task{task_id}\n"
+                f"Report type:{report_type}\n"
+                f"Tickers: {' '.join(tickers)}"
+            )
+
+    except Exception as e:
+        ai_task_queries_collections_update(
+            user_id,
+            task_id,
+            tickers,
+            report_type,
+            "aiTaskQueries",
+            "test",
+            Status.failed,
+            str(e),
+        )
+        raise self.retry(exc=e, countdown=5, max_retries=1)
+
 
 @celery.task(bind=True)
 def test_task(self):
-    task_id= "test"
-    user_id="noreply.info@eacsa.us"
-    tickers=['sofi']
-    report_type='overall-reports'
+    task_id = "test"
+    user_id = "noreply.info@eacsa.us"
+    tickers = ["sofi"]
+    report_type = "overall-reports"
     print("notifying server of completion")
 
 
 if __name__ == "__main__":
     user_id = "jjmr86@live.com.mx"
     task_id = "ba5140a2-0d96-4efe-ad39-674ff1ee4288"
-    tickers = ['MU']
+    tickers = ["MU"]
 
     ai_task_queries_collections_update(
-        user_id =user_id,
+        user_id=user_id,
         task_id=task_id,
         tickers=tickers,
         report_type="overall",
         collection="aiTaskQueries",
         db_name="test",
-        status=Status.failed
-
+        status=Status.failed,
     )
