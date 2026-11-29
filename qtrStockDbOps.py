@@ -463,7 +463,11 @@ if __name__=="__main__":
         batch_size=batch_size
     )    
     
-    
+    # Ensure index exists before the quarterly revenue pipeline
+    db['QtrStockData'].create_index(
+        [('ticker', 1), ('metric', 1), ('date', 1)],
+        name='ticker_metric_date'
+    )
 
 
     # function to update main revenue trends per quarter in the db   
