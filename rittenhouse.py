@@ -14,7 +14,15 @@ DIRECTORY=os.getenv('DIRECTORY')
 
 
 #define the form types to fetch the files if needed
-form_types = ['10-K', '10-Q', '8-K', 'DEF 14A','20-F','6-K'] 
+REPORTS_WITH_ITEMS = [
+        '10-K',
+        '10-Q',
+        '8-K',
+        'DEF 14A',
+        '20-F',
+        '6-K',
+        'S-1'
+    ] 
 
 # Function to load and preprocess text files
 def load_and_preprocess(file_path):

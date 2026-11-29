@@ -16,7 +16,15 @@ from outils import (
 from financialUtils import fetch_name
 import os
 load_dotenv()
-REPORTS_WITH_ITEMS = ['10-K','8-K','10-Q']
+REPORTS_WITH_ITEMS = [
+        '10-K',
+        '10-Q',
+        '8-K',
+        'DEF 14A',
+        '20-F',
+        '6-K',
+        'S-1'
+    ] 
 REPORTS_WITH_SECTIONS = ['DEF 14A']
 DIRECTORY=os.getenv('DIRECTORY')
 def seven_powers(tickers)->str:

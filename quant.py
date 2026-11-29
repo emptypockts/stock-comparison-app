@@ -28,11 +28,14 @@ def quant(year,tickers:list[str])->list:
     """
     logger.info("Start Quant log")
     REPORTS_WITH_ITEMS = [
-                            '10-K',
-                            '8-K',
-                            '10-Q',
-                            'S-1'
-                         ]
+        '10-K',
+        '10-Q',
+        '8-K',
+        'DEF 14A',
+        '20-F',
+        '6-K',
+        'S-1'
+    ] 
     REPORTS_WITH_SECTIONS = ['DEF 14A']
     directory = os.path.join(DIRECTORY_PATH,year)
     tickers = [t.capitalize()for t in tickers]
