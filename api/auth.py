@@ -70,7 +70,7 @@ def require_cf_token(fn: Callable) -> Callable:
 
         if ENV == "dev":
             logger.info("running in DEV mode")
-            request.cf_identity = {"email": EMAIL_DEV, "user": USER_DEV}
+            request.cf_identity = {"email": EMAIL_DEV, "name": USER_DEV}
             return fn(*args, **kwargs)
         else:
             token = request.headers.get(

@@ -67,8 +67,7 @@ watch(notifStore.list, async (list) => {
 // })
 const tickers = computed(() => tickerStore.currentTickers)
 async function get_seven_p_analysis() {
-    const user_id = localStorage.getItem('user_id')
-    if (tickers.value.length === 0 || !user_id) {
+    if (tickers.value.length === 0) {
         showTempMessage(notification, "ticker analysis is empty.", "error")
     }
     else {
@@ -81,7 +80,6 @@ async function get_seven_p_analysis() {
                     isLoadingLocal.value = true;
                     const response = await axios.post(`${import.meta.env.VITE_APP_API_URL}/api/v1/seven_p`, {
                         tickers: allowedTickers.value,
-                        user_id: user_id,
                         report_type: "seven-powers"
                     });
                     localTaskID = response.data.task_id
@@ -89,7 +87,6 @@ async function get_seven_p_analysis() {
                     tickers.value.forEach(t => tickerHistory.value.add(t.toLowerCase()));
                     pollTaskStatus({
                         task_id: localTaskID,
-                        user_id,
                         msInterval: 5000,
                         maxAttempts: 120,
                         onOngoing: data => {

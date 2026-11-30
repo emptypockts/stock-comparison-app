@@ -29,8 +29,6 @@ export const verifyCfToken = async () => {
   }
   try {
     const response = await axios.get(`${import.meta.env.VITE_APP_API_URL}/api/v1/cfToken`)
-    localStorage.setItem('user_id',response.data.email)
-    localStorage.setItem('name', response.data.name)
     return response.data.success;
   }
   catch (err) {

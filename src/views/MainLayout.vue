@@ -230,11 +230,10 @@ onMounted(() => document.addEventListener('click', handleClickOutside));
 onUnmounted(() => { document.removeEventListener('click', handleClickOutside) })
 const get_report = async () => {
     const currentTickers = tickerStore.currentTickers;
-    const user_id = localStorage.getItem('user_id')
-    if (currentTickers.length == 0 || !user_id) {
+    if (currentTickers.length == 0) {
         console.error('missing tickers');
 
-        showTempMessage(notification, "ticker or user_id is missing", "error");
+        showTempMessage(notification, "tickers are missing", "error");
     }
     else {
         allowedTickers.value = currentTickers.filter(e => !tickerHistory.value.has(e.toLowerCase()))
@@ -245,7 +244,6 @@ const get_report = async () => {
             try {
                 const response = await axios.post(`${import.meta.env.VITE_APP_API_URL}/api/v1/gemini`, {
                     tickers: allowedTickers.value,
-                    user_id: user_id,
                     report_type: "overall-reports"
                 })
                 localTaskID = response.data.task_id
@@ -254,7 +252,6 @@ const get_report = async () => {
 
                 pollTaskStatus({
                     task_id: localTaskID,
-                    user_id,
                     msInterval: 5000,
                     maxAttempts: 120,
                     onOngoing: data => {

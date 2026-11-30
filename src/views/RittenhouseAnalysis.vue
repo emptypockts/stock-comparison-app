@@ -75,11 +75,10 @@ watch(notifStore.list, async (list) => {
 const tickers = computed(() => tickerStore.currentTickers);
 async function quant_rittenhouse() {
 
-    const user_id = localStorage.getItem('user_id')
-    if (tickers.value.length === 0 || !user_id) {
+    if (tickers.value.length === 0) {
 
         messages.value.push({
-            text: 'ticker analysis or user_id empty',
+            text: 'ticker analysis is empty',
             isUser: false
         })
 
@@ -97,7 +96,6 @@ async function quant_rittenhouse() {
                     isLoadingLocal.value = true;
                     const response = await axios.post(`${import.meta.env.VITE_APP_API_URL}/api/v1/analyze_rittenhouse`, {
                         tickers: allowedTickers.value,
-                        user_id: user_id,
                         report_type: "eacsa-rittenhouse"
                     });
                     localTaskID = response.data.task_id;
@@ -105,7 +103,6 @@ async function quant_rittenhouse() {
                     tickers.value.forEach(t => tickerHistory.value.add(t.toLowerCase()));
                     pollTaskStatus({
                         task_id: localTaskID,
-                        user_id,
                         msInterval: 5000,
                         maxAttempts: 120,
                         onOngoing: data => {

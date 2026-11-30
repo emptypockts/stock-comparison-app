@@ -234,15 +234,22 @@ def fetch_5y_financial_data():
 def analyze_rittenhouse():
     data = request.json
     if (
-        "user_id" not in data
-        or "tickers" not in data
+        "tickers" not in data
         or "report_type" not in data
     ):
         return jsonify({"error": "missing payload"}), 400
     else:
         try:
             tickers = data.get("tickers", "")
-            user_id = data.get("user_id", "")
+            user_id = request.cf_identity.get("email")
+
+            if not user_id:
+                return jsonify(
+                    {
+                        "error": "missing user id"
+                    }
+                ), 400
+            
             report_type = data.get("report_type", "")
             task = generate_ai_quant_rittenhouse.delay(
                 tickers, user_id, report_type
@@ -409,11 +416,16 @@ def verify_token():
 def seven_power_analysis():
     data = request.json
     tickers = data.get("tickers")
-    user_id = data.get("user_id")
+    user_id = request.cf_identity.get("email")
+    if not user_id:
+        return jsonify(
+            {
+                "error": "missing user id"
+            }
+        ), 400
     report_type = data.get("report_type")
     if (
         "tickers" not in data
-        or "user_id" not in data
         or "report_type" not in data
     ):
         return jsonify({"error": "missing fields"}), 400
@@ -440,17 +452,21 @@ def seven_power_analysis():
 def gemini_post():
     data = request.json
     tickers = data.get("tickers", "")
-    user_id = data.get("user_id", "")
+    user_id = request.cf_identity.get("email")
+    if not user_id:
+        return jsonify(
+            {
+                "error": "missing user id"
+            }
+        ), 400
+    
     report_type = data.get("report_type", "")
-    if (
-        "user_id" not in data
-        or "tickers" not in data
+
+    if ("tickers" not in data
         or "report_type" not in data
     ):
         return jsonify({"error": "missing one or more keys"}), 400
-    if not tickers or not user_id or not report_type:
-
-        return jsonify({"error": "missing values"}), 400
+    
     try:
         task = generate_ai_report.delay(tickers, user_id, report_type)
         return (
@@ -658,7 +674,8 @@ def get_a_token():
 @require_cf_token
 @limiter.limit("5 per minute")
 def query_reports():
-    user_id = request.args.get("user_id")
+    user_id = request.cf_identity.get("email")
+
     if not user_id:
         return jsonify({"error": "missing fields"}), 400
     try:
@@ -724,15 +741,20 @@ def download_report():
 def quantize():
     data = request.json
     if (
-        "user_id" not in data
-        or "tickers" not in data
+        "tickers" not in data
         or "report_type" not in data
     ):
         return jsonify({"error": "missing payload"}), 400
     else:
         try:
             tickers = data.get("tickers", "")
-            user_id = data.get("user_id", "")
+            user_id = request.cf_identity.get("email")
+            if not user_id:
+                return jsonify(
+                    {
+                        "error": "missing user id"
+                    }
+                ), 400
             report_type = data.get("report_type", "")
             task = generate_ai_quant.delay(tickers, user_id, report_type)
             return (
@@ -754,7 +776,7 @@ def quantize():
 @require_cf_token
 def ai_queries(task_id):
     identity = request.cf_identity
-    user_id = identity.get("email") or identity.get("user")
+    user_id = identity.get("email")
     if not task_id or not user_id:
         return jsonify({"error": "missing payload"}), 400
     else:
@@ -777,7 +799,7 @@ def ai_queries(task_id):
 @require_cf_token
 def credits_fetch():
     identity = request.cf_identity
-    user_id = identity.get("email") or identity.get("user")
+    user_id = identity.get("email")
     if not user_id:
         return jsonify({"error": "missing payload"}), 400
     else:
