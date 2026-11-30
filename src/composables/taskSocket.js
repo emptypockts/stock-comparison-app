@@ -5,7 +5,8 @@ import { useLoadingStore } from "@/stores/loadingStore";
 import { useNotificationStore } from "@/stores/notificationStore";
 
 // this function will be ignored until there is a real usecase. websocket service will be migrated to a poll service.
-
+// user_id will no longer be stored in the localstorage. this would need to be decoded on demand. fix this
+// before implementing back the web socket features.
 const user_id = localStorage.getItem('user_id')
 const socket = io(`${import.meta.env.VITE_WS_SERVER}/ai`, {
     transports: ['websocket'], 

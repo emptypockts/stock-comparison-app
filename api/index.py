@@ -642,6 +642,7 @@ def get_a_token():
                     "email": decoded.get("email", ""),
                     "sub": decoded.get("sub", ""),
                     "exp": datetime.datetime.fromtimestamp(decoded.get("exp")),
+                    "name": decoded.get("name", "")
                 }
             ),
             200,

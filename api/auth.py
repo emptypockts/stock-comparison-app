@@ -112,7 +112,7 @@ def require_cf_token(fn: Callable) -> Callable:
             custom = decoded.get("custom", {}) or {}
             request.cf_identity = {
                 "email": decoded.get("email"),
-                "user": custom.get("preferred_username")
+                "user": decoded.get("name")
                 or custom.get("upn")
                 or decoded.get("email"),
                 "raw": decoded,
