@@ -3,6 +3,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 import jwt.algorithms
 from outils import parse_tickers
+from utils.app_constants import CF_AUDIENCE_ID, CF_URL_CDN_CGI_CERTS, DOWNLOAD_DIR, ENV, FLAG_DEBUG, JWT_SECRET, MONGO_DB_URI
 from .auth import require_cf_token
 from datetime import datetime
 from flask_cors import CORS
@@ -18,7 +19,6 @@ import os
 import bcrypt
 import jwt
 import datetime
-import app_constants
 from authLogin import loginStep
 from authRegister import registerStep
 import EconomyStats
@@ -49,15 +49,13 @@ CF_CERT_URL = (
     f"https://{os.getenv('CF_URL_CDN_CGI_CERTS')}/cdn-cgi/access/certs"
 )
 
-CF_AUDIENCE_ID = os.getenv("CF_AUD_ID")
-uri = os.getenv("MONGODB_URI")
-client = MongoClient(uri)
+
+client = MongoClient(MONGO_DB_URI)
 
 db = client["test"]
 ai_tasks_collection = db["aiTasks"]
 app = Flask(__name__)
-app.config.from_object(app_constants)
-ENV = os.getenv("ENV")
+
 if ENV == "prod":
     CERT_KYS = requests.get(CF_CERT_URL).json()
     CORS(
@@ -86,8 +84,8 @@ if ENV == "dev":
     )
 if ENV == "":
     raise Exception("environment not defined. potential attack!")
+app.config["SESSION_TYPE"] = "filesystem"
 Session(app)
-DOWNLOAD_DIR = os.getenv("DIRECTORY")
 
 
 # Register Stripe Endpoints
@@ -343,7 +341,7 @@ def login():
         ) + datetime.timedelta(minutes=30)
         token = jwt.encode(
             {"user_id": str(user["_id"]), "exp": expiration_time},
-            os.getenv("JWT_SECRET"),
+            JWT_SECRET,
             algorithm="HS256",
         )
         return (
@@ -389,7 +387,7 @@ def verify_token():
         return jsonify({"success": False, "message": "Token is missing"}), 401
     try:
         decoded = jwt.decode(
-            token, os.getenv("JWT_SECRET"), algorithms=["HS256"]
+            token, JWT_SECRET, algorithms=["HS256"]
         )
         return (
             jsonify(
@@ -850,5 +848,5 @@ def spa_billing():
 
 
 if __name__ == "__main__":
-    debug_mode = os.getenv("FLASK_DEBUG", "0") == "1"
-    app.run(host="0.0.0.0", port=5000, debug=debug_mode)
+    
+    app.run(host="0.0.0.0", port=5000)

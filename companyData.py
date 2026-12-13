@@ -105,7 +105,7 @@ def get_qtr_earnings(ticker: str) -> list | None:
 
         stock_obj = []
         revenue_row = None
-        for label in ["Total Revenue", "Revenue"]:
+        for label in ["Total Revenue", "Revenue", "Operating Revenue"]:
             if label in financials.index:
                 revenue_row = financials.loc[label]
                 break
