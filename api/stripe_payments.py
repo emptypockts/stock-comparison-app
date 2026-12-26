@@ -82,8 +82,19 @@ def _get_or_create_customer(email: str) -> str:
     )
     _users_col.update_one(
         {"email": email},
-        {"$set": {"stripe_customer_id": customer.id,
-                  "updatedAt": datetime.now(timezone.utc).isoformat()}},
+        {
+            "$set": {
+                "stripe_customer_id": customer.id,
+                "updatedAt": datetime.now(timezone.utc).isoformat(),
+            },
+            # Only set these defaults if the document is being inserted for
+            # the first time (i.e. the user has no subscription record yet).
+            "$setOnInsert": {
+                "subscription_status": "none",
+                "subscription_tier": "",
+                "subscription_id": None,
+            },
+        },
         upsert=True,
     )
     logger.info("Created Stripe customer %s for %s", customer.id, email)
@@ -221,6 +232,13 @@ def get_subscription_status():
     )
     if not user_doc:
         return jsonify({"status": "none", "tier": "", "subscription_id": None}), 200
+
+    # Back-fill the field for users who existed before subscription tracking was added.
+    if "subscription_status" not in user_doc:
+        _users_col.update_one(
+            {"email": email},
+            {"$set": {"subscription_status": "none", "subscription_tier": "", "subscription_id": None}},
+        )
 
     return jsonify({
         "status": user_doc.get("subscription_status", "none"),

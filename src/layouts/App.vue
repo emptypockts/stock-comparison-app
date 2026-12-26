@@ -1,13 +1,19 @@
 <template>
   <div>
-    <router-view />
+    <SubscriptionGate>
+      <router-view />
+    </SubscriptionGate>
   </div>
 </template>
 <script setup>
-import { useLoadingStore } from "@/stores/loadingStore";
-import { computed, ref } from "vue";
-const load_store = useLoadingStore()
-const isLoading = computed(() => load_store.isLoading);
+import { onMounted } from "vue";
+import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import SubscriptionGate from "@/components/SubscriptionGate.vue";
+
+const subStore = useSubscriptionStore();
+
+// Fetch once at app boot so all child routes have the status immediately.
+onMounted(() => subStore.fetch());
 </script>
 <style>
 </style>

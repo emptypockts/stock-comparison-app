@@ -10,11 +10,10 @@ import App from '@/layouts/App.vue';
 import { useTickerStore } from '@/stores/tickerStore';
 import MainLayout from '@/views/MainLayout.vue';
 import StockChartHK from '@/views/StockChartHK.vue';
-import donateHedera from '@/views/donateHedera.vue';
-import BillingSuccess from '@/views/BillingSuccess.vue';
-import BillingCancel from '@/views/BillingCancel.vue';
-import BillingManage from '@/views/BillingManage.vue';
-
+import DonateHedera from '../views/hedera/donateHedera.vue';
+import BillingSuccess from '../views/stripe/BillingSuccess.vue';
+import BillingCancel from '../views/stripe/BillingCancel.vue';
+import BillingManage from '../views/stripe/BillingManage.vue';
 const router = createRouter({
   history:createWebHistory(),
   routes:[
@@ -40,7 +39,7 @@ const router = createRouter({
   {
     path: 'donate',
     name: 'donateHedera',
-    component: donateHedera,
+    component: DonateHedera,
   },
   {
     path: 'stockchart',

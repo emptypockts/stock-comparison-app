@@ -41,7 +41,7 @@ from worker import (
     test_task,
 )
 from s3_bucket_ops import s3_upload, s3_presigned_url
-from stripe_payments import stripe_bp
+from api.stripe_payments import stripe_bp
 
 load_dotenv()
 

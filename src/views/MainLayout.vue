@@ -135,10 +135,17 @@
 <script setup>
 import { ref, onMounted, watch, onUnmounted, computed } from 'vue';
 import { pollTaskStatus } from '@/utils/pollTask'
-import IntrinsicValue from '@/views/IntrinsicValue.vue';
-import CompanyData from '@/views/CompanyData.vue';
+
+// =============
+// Fundamentals
+// =============
+import IntrinsicValue from './fundamentalFin/IntrinsicValue.vue';
+import CompanyData from './fundamentalFin/CompanyData.vue';
+import ValueStockAnalysis from './fundamentalFin/ValueStockAnalysis.vue';
+
+
+
 import StockFinancialCharts from '@/views/StockFinancialCharts.vue';
-import ValueStockAnalysis from '@/views/ValueStockAnalysis.vue';
 import RittenhouseAnalysis from "@/views/RittenhouseAnalysis.vue";
 import SevenPowers from "@/views/SevenPowers.vue"
 import { useTickerStore } from '@/stores/tickerStore';
