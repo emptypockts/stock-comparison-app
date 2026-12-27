@@ -30,9 +30,11 @@
 <script setup>
 import { ref, onMounted } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
+import { useSubscriptionStore } from '@/stores/subscriptionStore';
 
 const router = useRouter();
 const route = useRoute();
+const subStore = useSubscriptionStore();
 
 const sessionId = ref('');
 const plan = ref('');
@@ -40,6 +42,19 @@ const plan = ref('');
 onMounted(() => {
   sessionId.value = route.query.session_id || '';
   plan.value = route.query.plan || '';
+
+  // Webhook may not have fired yet when Stripe redirects here.
+  // Poll the subscription status up to 3 times with a short delay so
+  // the gate is updated before the user clicks "go to dashboard".
+  let attempts = 0;
+  const poll = async () => {
+    await subStore.fetch();
+    if (!subStore.isActive && attempts < 3) {
+      attempts++;
+      setTimeout(poll, 2000);
+    }
+  };
+  setTimeout(poll, 1500);
 });
 
 const goHome = () => router.push('/');

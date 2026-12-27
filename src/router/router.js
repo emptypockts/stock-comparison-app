@@ -26,11 +26,6 @@ const router = createRouter({
     path: '/',
     component: App,
     children:[
-        {
-    path: 'ai',
-    name: 'AI',
-    component: AI,
-  },
   {
     path: 'economyidx',
     name: 'EconomyStats',

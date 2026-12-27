@@ -27,6 +27,7 @@ from pymongo import MongoClient
 from api.auth import require_cf_token
 from eacsa_logger import setup_logging, get_logger
 from emailFunctions import email_send
+from utils.app_constants import ENV
 
 load_dotenv()
 setup_logging()
@@ -44,8 +45,6 @@ _mongo_uri = os.getenv("MONGODB_URI")
 _mongo_client = MongoClient(_mongo_uri)
 _db = _mongo_client["test"]
 _users_col = _db["User"]
-_subscriptions_col = _db["Subscriptions"]
-
 # ---------------------------------------------------------------------------
 # Config
 # ---------------------------------------------------------------------------
@@ -73,7 +72,7 @@ stripe_bp = Blueprint("stripe", __name__, url_prefix="/api/v1/stripe")
 
 def _get_or_create_customer(email: str) -> str:
     """Return the Stripe Customer ID for the given email, creating one if needed."""
-    user_doc = _users_col.find_one({"email": email}, {"stripe_customer_id": 1})
+    user_doc = _users_col.find_one({"email": email})
     if user_doc and user_doc.get("stripe_customer_id"):
         return user_doc["stripe_customer_id"]
 
@@ -222,13 +221,18 @@ def get_subscription_status():
         "tier": "basic|pro|enterprise|",
         "subscription_id": "sub_...|null" }
     """
-    email: str = request.cf_identity.get("email", "")
+    if ENV == 'dev':
+        email :str = request.headers.get(
+            "X-Test-Email",
+            ""
+        )
+    else:
+        email: str = request.cf_identity.get("email", "")
+
     if not email:
         return jsonify({"error": "user identity not found"}), 401
-
     user_doc = _users_col.find_one(
         {"email": email},
-        {"subscription_status": 1, "subscription_tier": 1, "subscription_id": 1},
     )
     if not user_doc:
         return jsonify({"status": "none", "tier": "", "subscription_id": None}), 200

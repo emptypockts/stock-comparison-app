@@ -1,6 +1,8 @@
 import logging
 import yfinance as yf
 
+from error_handling.error_classes import FetchFinDataError, ResolvingTickerError
+
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
 )
@@ -49,32 +51,54 @@ def get_StockInfo(ticker: str) -> dict | None:
             - sic_description (str): Industry description.
         Returns None on failure.
     """
-    try:
-        t = yf.Ticker(ticker)
-        info = t.info
-        if not info or "symbol" not in info:
-            raise ValueError(f"No data returned for ticker: {ticker}")
+    if not ticker:
+        raise FetchFinDataError(
+            "The ticker must exist."
+        )
+    
 
-        market_cap = int(info.get("marketCap") or 0)
-        shares_outstanding = int(info.get("sharesOutstanding") or 1)
-        current_price = round(
-            info.get("currentPrice") or info.get("regularMarketPrice") or 0, 2
+    t = yf.Ticker(ticker)
+    try:
+        info = t.info
+
+        if not isinstance(info, dict) or not info:
+            raise FetchFinDataError(
+                "There info must be of a dict type or it is empty.\n"
+                f"Detected type: {type(info).__name__}"
+            )
+
+    except Exception as e:
+        raise FetchFinDataError(
+            "The financial data could not be fetched.\n"
+            f"Ticker: {ticker}: error {e}"
+        ) from e
+    
+    if not info or "symbol" not in info:
+        raise FetchFinDataError(
+            f"The information received for ticker {ticker} is empty"
+            " or the symbol does not exist in info."
         )
 
-        return {
-            "symbol": info.get("symbol", ticker.upper()),
-            "name": info.get("longName", "name not available"),
-            "share_class_shares_outstanding": shares_outstanding,
-            "market_cap": market_cap,
-            "current_price": current_price,
-            "sic_description": info.get("industry", ""),
-        }
-    except (KeyError, ValueError) as e:
-        logger.error(f"Data parsing error for {ticker}: {e}")
-        return None
-    except Exception as e:
-        logger.error(f"Unexpected error in get_StockInfo for {ticker}: {e}")
-        return None
+    market_cap = int(info.get("marketCap") or 0)
+    shares_outstanding = int(info.get("sharesOutstanding") or 1)
+    current_price = round(
+        info.get("currentPrice") 
+        or info.get("regularMarketPrice") 
+        or 0,
+        2
+    )
+    symbol: str = info.get("symbol", ticker.upper())
+    name: str = info.get("longName", "Name not available")
+    sic_description: str = info.get("industry", "")
+
+    return {
+        "symbol":symbol,
+        "name": name,
+        "share_class_shares_outstanding": shares_outstanding,
+        "market_cap": market_cap,
+        "current_price": current_price,
+        "sic_description": sic_description
+    }
 
 
 def get_qtr_earnings(ticker: str) -> list | None:
@@ -138,58 +162,60 @@ def get_qtr_earnings(ticker: str) -> list | None:
         return None
 
 
-def compile_stockData(tickers):
-    if not isinstance(tickers, list):
-        logger.error("Input `tickers` must be a list.")
-        return {}
+def compile_stockData(
+        tickers
+) -> dict[str, str]:
+    """
+    Receives a list of tickers and returns a dictionary
+    with the general stock info and quarterly stock data.
+    """
 
-    stockInfo = {}
+    if not tickers:
+        raise ResolvingTickerError(
+            "The ticker must exist."
+        )
+    if not isinstance(tickers, list):
+        raise ResolvingTickerError(
+            "The tickers must come in a list format.\n"
+            f"Received type: {type(tickers).__name__}"
+        )
+
+    stockInfo: dict[str, str] = {}
 
     for ticker in tickers:
+
+        gStockData = get_StockInfo(ticker)
+
+
+        # Safely attempt to fetch quarterly earnings
         try:
-            gStockData = None
-            qtrStockData = None
-
-            # Safely attempt to fetch stock data
-            try:
-                gStockData = get_StockInfo(ticker)
-            except Exception as e:
-                logger.error(
-                    f"Error fetching general stock data for {ticker}: {e}"
-                )
-
-            # Safely attempt to fetch quarterly earnings
-            try:
-                qtrStockData = get_qtr_earnings(ticker)
-            except Exception as e:
-                logger.error(
-                    f"Error fetching quarterly earnings for {ticker}: {e}"
-                )
-
-            # Skip ticker if data is incomplete
-            if not gStockData or not qtrStockData:
-                logger.warning(f"Skipping {ticker} due to incomplete data.")
-                continue
-
-            stockInfo[ticker] = {
-                "gStockData": gStockData,
-                "qtrStockData": qtrStockData,
-            }
-
-            try:
-                stockInfo[ticker]["last_filing_date"] = (
-                    qtrStockData[0]["filing_date"]
-                    if qtrStockData and "filing_date" in qtrStockData[0]
-                    else None
-                )
-            except Exception as e:
-                logger.error(
-                    f"Error processing last filing date for {ticker}: {e}"
-                )
-                stockInfo[ticker]["last_filing_date"] = None
-
+            qtrStockData = get_qtr_earnings(ticker)
         except Exception as e:
-            logger.error(f"Unexpected error processing {ticker}: {e}")
+            logger.error(
+                f"Error fetching quarterly earnings for {ticker}: {e}"
+            )
+
+        # Skip ticker if data is incomplete
+        if not gStockData or not qtrStockData:
+            logger.warning(f"Skipping {ticker} due to incomplete data.")
+            continue
+
+        stockInfo[ticker] = {
+            "gStockData": gStockData,
+            "qtrStockData": qtrStockData,
+        }
+
+        try:
+            stockInfo[ticker]["last_filing_date"] = (
+                qtrStockData[0]["filing_date"]
+                if qtrStockData and "filing_date" in qtrStockData[0]
+                else None
+            )
+        except Exception as e:
+            logger.error(
+                f"Error processing last filing date for {ticker}: {e}"
+            )
+            stockInfo[ticker]["last_filing_date"] = None
 
     return stockInfo
 

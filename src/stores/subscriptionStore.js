@@ -19,6 +19,13 @@ export const useSubscriptionStore = defineStore("subscription", {
 
   actions: {
     async fetch() {
+      // Dev override — bypass the subscription gate entirely when VITE_DEV_FLAG=1
+      if (import.meta.env.VITE_DEV_FLAG === '1') {
+        this.status = 'active';
+        this.tier = 'dev';
+        this.loading = false;
+        return;
+      }
       this.loading = true;
       this.error = "";
       try {

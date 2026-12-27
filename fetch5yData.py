@@ -1,6 +1,10 @@
+from datetime import datetime
+
 import yfinance as yf
 import pandas as pd
 from warnings import warn
+
+from error_handling.error_classes import FetchFinDataError
 
 
 def fetch_5y_data(ticker):
@@ -48,7 +52,15 @@ def fetch_5y_data(ticker):
     def format_percentage(value):
         return "{:.2f}%".format(value * 100)
 
-    Avg_Shares = stock.financials.loc["Basic Average Shares"]
+    if 'Basic Average Shares' in stock.financials.index:
+        Avg_Shares = stock.financials.loc["Basic Average Shares"]
+
+    else:
+        raise FetchFinDataError(
+            "The average shares data could not be located.\n"
+            f"Received ticker: {ticker}"
+        )
+
     Avg_Shares_df = Transform_Obj_and_Date(Avg_Shares)
     tangible_book_value = stock.balance_sheet.loc["Stockholders Equity", :]
     tangible_book_value_df = Transform_Obj_and_Date(tangible_book_value)
@@ -101,7 +113,7 @@ def fetch_5y_data(ticker):
         join="outer",
     )
 
-    combined_df = combined_df.head(4)
+    combined_df = combined_df.head(5)
 
     combined_df["Tangible Book Value Per Share"] = (
         combined_df["Tangible Book Value"]
